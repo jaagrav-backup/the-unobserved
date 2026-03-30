@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Unobserved — an interactive meditation on observation and reality</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #07070e;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Georgia', serif;
+      color: #b2bcd8;
+    }
+    #u {
+      width: 100%;
+      max-width: 960px;
+      height: 610px;
+      background: #07070e;
+      position: relative;
+      overflow: hidden;
+      cursor: crosshair;
+      user-select: none;
+      -webkit-user-select: none;
+      border: 0.5px solid rgba(150,160,200,0.08);
+    }
+    #cv { position: absolute; top: 0; left: 0; }
+    .qt {
+      position: absolute;
+      opacity: 0;
+      transition: opacity 1.1s ease;
+      pointer-events: none;
+      text-align: center;
+      color: #b2bcd8;
+      font-size: 13px;
+      line-height: 1.9;
+      letter-spacing: 0.04em;
+      font-family: 'Georgia', serif;
+      width: 220px;
+    }
+    .qt.on { opacity: 1; }
+    .qt small {
+      display: block;
+      font-size: 10px;
+      color: rgba(160,170,210,0.4);
+      margin-top: 8px;
+      letter-spacing: 0.18em;
+      font-style: normal;
+      text-transform: uppercase;
+    }
+    #hdr {
+      position: absolute;
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: rgba(180,190,230,0.35);
+      font-family: 'Georgia', serif;
+      font-size: 10px;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    #foot {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: rgba(160,170,210,0.18);
+      font-size: 10px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      pointer-events: none;
+      white-space: nowrap;
+      font-family: 'Georgia', serif;
+    }
+    #mctl {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 10;
+    }
+    #mbtn {
+      background: rgba(255,255,255,0.04);
+      border: 0.5px solid rgba(180,190,230,0.18);
+      border-radius: 20px;
+      color: rgba(180,190,230,0.55);
+      font-family: 'Georgia', serif;
+      font-size: 10px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      padding: 5px 14px;
+      cursor: pointer;
+      transition: all .3s;
+    }
+    #mbtn:hover { background: rgba(255,255,255,0.08); color: rgba(200,210,255,0.9); }
+    #mbtn.playing { color: rgba(160,200,180,0.8); border-color: rgba(160,200,180,0.3); }
+    #mvol {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 60px;
+      height: 2px;
+      border-radius: 2px;
+      background: rgba(180,190,230,0.15);
+      outline: none;
+      cursor: pointer;
+    }
+    #mvol::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: rgba(180,190,230,0.4);
+      cursor: pointer;
+    }
+    #caption {
+      max-width: 960px;
+      width: 100%;
+      padding: 2rem 1rem 1rem;
+      color: rgba(160,170,210,0.25);
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      text-align: center;
+      line-height: 2;
+    }
+  </style>
+</head>
+<body>
+
+<div id="u">
+  <canvas id="cv"></canvas>
+  <div id="hdr">The Unobserved &nbsp;·&nbsp; an interactive meditation on observation and reality</div>
+
+  <div id="mctl">
+    <input type="range" id="mvol" min="0" max="100" value="55" title="volume">
+    <button id="mbtn">&#9654; sound</button>
+  </div>
+
+  <div class="qt" id="q0">
+    A tree grows<br>in a forest of maybes—<br>all heights, all seasons,<br>all species at once
+    <small>until you look</small>
+  </div>
+  <div class="qt" id="q1">
+    A sound carries<br>no pitch, no echo<br>until the ear<br>decides its shape
+    <small>collapse of waveform</small>
+  </div>
+  <div class="qt" id="q2">
+    A door stands<br>locked and unlocked,<br>open and sealed—<br>all at once
+    <small>superposition of threshold</small>
+  </div>
+  <div class="qt" id="q3">
+    You leave behind<br>a trail of collapsed<br>certainty — a wake<br>of having-been-seen
+    <small>the cost of consciousness</small>
+  </div>
+  <div class="qt" id="q4" style="font-size:15px;line-height:2;">
+    What are you<br>when no one<br>is looking?
+    <small>the unanswered question</small>
+  </div>
+
+  <div id="foot">move your cursor through the universe to observe</div>
+</div>
+
+<div id="caption">
+  "If a tree falls in a forest and no one is around to hear it, does it make a sound?"
+  &nbsp;·&nbsp; quantum observer effect &nbsp;·&nbsp; 2026
+</div>
+
+<script>
+const u = document.getElementById('u');
+const cv = document.getElementById('cv');
+const cx = cv.getContext('2d');
+let W, H, mx = -9999, my = -9999, pts = [], zones = [];
+const N = 240;
+const ZDEFS = [
+  [0.2, 0.3,  88, 'q0', 155],
+  [0.8, 0.3,  88, 'q1', 258],
+  [0.2, 0.72, 88, 'q2',  32],
+  [0.8, 0.72, 88, 'q3', 208],
+  [0.5, 0.5, 105, 'q4',   0],
+];
+
+// ── Audio Engine ──────────────────────────────────────────────────────────────
+let actx = null, masterGain = null, playing = false;
+let drones = [], padNodes = [], bellTimer = null, shimmerTimer = null;
+
+function makeReverb(ac, dur, dec) {
+  dur = dur || 3.2; dec = dec || 2.2;
+  const sr = ac.sampleRate, len = Math.floor(sr * dur), buf = ac.createBuffer(2, len, sr);
+  for (let c = 0; c < 2; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, dec);
+  }
+  const conv = ac.createConvolver(); conv.buffer = buf; return conv;
+}
+
+function startAudio() {
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = actx.createGain();
+  masterGain.gain.setValueAtTime(0.001, actx.currentTime);
+  masterGain.connect(actx.destination);
+  const vol = document.getElementById('mvol').value / 100;
+  masterGain.gain.linearRampToValueAtTime(vol * 0.72, actx.currentTime + 3.5);
+
+  const rev = makeReverb(actx);
+  const revGain = actx.createGain(); revGain.gain.value = 0.38;
+  rev.connect(revGain); revGain.connect(masterGain);
+
+  const warmFilt = actx.createBiquadFilter();
+  warmFilt.type = 'lowpass'; warmFilt.frequency.value = 2800; warmFilt.Q.value = 0.4;
+  warmFilt.connect(masterGain); warmFilt.connect(rev);
+
+  // Drone layer — A minor harmonic series
+  var droneFreqs = [55, 82.41, 110, 164.81, 220];
+  var droneVols  = [0.32, 0.18, 0.22, 0.10, 0.07];
+  droneFreqs.forEach(function(f, i) {
+    var osc = actx.createOscillator();
+    osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+    osc.frequency.value = f + Math.random() * 0.4 - 0.2;
+    var g = actx.createGain(); g.gain.value = droneVols[i];
+    var lfo = actx.createOscillator(); lfo.frequency.value = 0.07 + Math.random() * 0.05; lfo.type = 'sine';
+    var lfoG = actx.createGain(); lfoG.gain.value = f * 0.003;
+    lfo.connect(lfoG); lfoG.connect(osc.frequency); lfo.start();
+    osc.connect(g); g.connect(warmFilt); osc.start();
+    drones.push({ osc: osc, g: g, lfo: lfo });
+  });
+
+  // Pad layer — Am7 chord, slow swell
+  var padFreqs = [220, 261.63, 329.63, 392, 440, 523.25];
+  padFreqs.forEach(function(f, i) {
+    var osc = actx.createOscillator(); osc.type = 'sine'; osc.frequency.value = f;
+    var g = actx.createGain(); g.gain.value = 0;
+    var delay = i * 1.8 + Math.random() * 2;
+    g.gain.setValueAtTime(0, actx.currentTime + delay);
+    g.gain.linearRampToValueAtTime(0.055, actx.currentTime + delay + 6 + Math.random() * 3);
+    var tr = actx.createOscillator(); tr.frequency.value = 0.12 + Math.random() * 0.08; tr.type = 'sine';
+    var trG = actx.createGain(); trG.gain.value = 0.018;
+    tr.connect(trG); trG.connect(g.gain); tr.start();
+    osc.connect(g); g.connect(warmFilt); g.connect(rev); osc.start();
+    padNodes.push({ osc: osc, g: g, tr: tr });
+  });
+
+  // Bell pings
+  function scheduleBell() {
+    if (!actx) return;
+    var t = actx.currentTime;
+    var bellFreqs = [880, 1046.5, 1318.5, 1568, 2093];
+    var f = bellFreqs[Math.floor(Math.random() * bellFreqs.length)];
+    var osc = actx.createOscillator(); osc.type = 'sine'; osc.frequency.value = f;
+    var g = actx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.055 + Math.random() * 0.04, t + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.8 + Math.random() * 2);
+    osc.connect(g); g.connect(rev); g.connect(warmFilt);
+    osc.start(t); osc.stop(t + 4);
+    bellTimer = setTimeout(scheduleBell, 4000 + Math.random() * 9000);
+  }
+  setTimeout(scheduleBell, 3000 + Math.random() * 4000);
+
+  // High shimmer
+  function scheduleShimmer() {
+    if (!actx) return;
+    var t = actx.currentTime;
+    var shimFreqs = [2637, 3136, 3520, 4186];
+    var f = shimFreqs[Math.floor(Math.random() * shimFreqs.length)];
+    var osc = actx.createOscillator(); osc.type = 'sine'; osc.frequency.value = f;
+    var g = actx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.018, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2 + Math.random());
+    osc.connect(g); g.connect(rev);
+    osc.start(t); osc.stop(t + 2.5);
+    shimmerTimer = setTimeout(scheduleShimmer, 1500 + Math.random() * 4500);
+  }
+  setTimeout(scheduleShimmer, 6000);
+}
+
+function stopAudio() {
+  if (!actx) return;
+  masterGain.gain.linearRampToValueAtTime(0.0001, actx.currentTime + 2.5);
+  setTimeout(function() {
+    drones.forEach(function(d) { try { d.osc.stop(); d.lfo.stop(); } catch(e) {} });
+    padNodes.forEach(function(p) { try { p.osc.stop(); p.tr.stop(); } catch(e) {} });
+    drones = []; padNodes = [];
+    clearTimeout(bellTimer); clearTimeout(shimmerTimer);
+    actx.close(); actx = null; masterGain = null;
+  }, 2800);
+}
+
+document.getElementById('mbtn').addEventListener('click', function() {
+  playing = !playing;
+  var btn = document.getElementById('mbtn');
+  if (playing) { startAudio(); btn.textContent = '⏸ sound'; btn.classList.add('playing'); }
+  else { stopAudio(); btn.textContent = '▶ sound'; btn.classList.remove('playing'); }
+});
+
+document.getElementById('mvol').addEventListener('input', function(e) {
+  if (masterGain && playing) masterGain.gain.setTargetAtTime((e.target.value / 100) * 0.72, actx.currentTime, 0.1);
+});
+
+// ── Visual Engine ─────────────────────────────────────────────────────────────
+function hsl2rgb(h, s, l) {
+  s /= 100; l /= 100;
+  var a = s * Math.min(l, 1 - l);
+  var f = function(n) { var k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
+}
+function dst(x1, y1, x2, y2) { return Math.sqrt((x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2)); }
+
+function init() {
+  W = u.offsetWidth; H = u.offsetHeight;
+  cv.width = W; cv.height = H;
+  zones = ZDEFS.map(function(z) {
+    var rx = z[0], ry = z[1], r = z[2], id = z[3], hue = z[4];
+    var zcx = rx * W, zcy = ry * H;
+    var el = document.getElementById(id);
+    el.style.left = (zcx - 110) + 'px'; el.style.top = (zcy - 52) + 'px';
+    return { zcx: zcx, zcy: zcy, r: r, el: el, hue: hue };
+  });
+  pts = [];
+  for (var i = 0; i < N; i++) pts.push({
+    x: Math.random() * W, y: Math.random() * H,
+    vx: (Math.random() - .5) * .5, vy: (Math.random() - .5) * .5,
+    sr: Math.random() * 1.3 + .3, bop: Math.random() * .22 + .04,
+  });
+}
+
+function frame() {
+  zones.forEach(function(z) {
+    var dd = dst(mx, my, z.zcx, z.zcy);
+    dd < z.r + 55 ? z.el.classList.add('on') : z.el.classList.remove('on');
+  });
+  pts.forEach(function(p) {
+    var dm = dst(p.x, p.y, mx, my);
+    if (dm < 110) {
+      var a = Math.atan2(p.y - my, p.x - mx), f = .18 * (1 - dm / 110);
+      p.vx += Math.cos(a) * f; p.vy += Math.sin(a) * f;
+    }
+    p.vx = p.vx * .968 + (Math.random() - .5) * .038;
+    p.vy = p.vy * .968 + (Math.random() - .5) * .038;
+    var spd = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+    if (spd > 1.8) { p.vx *= 1.8 / spd; p.vy *= 1.8 / spd; }
+    p.x += p.vx; p.y += p.vy;
+    if (p.x < 0) p.x = W; if (p.x > W) p.x = 0;
+    if (p.y < 0) p.y = H; if (p.y > H) p.y = 0;
+  });
+  cx.clearRect(0, 0, W, H);
+  cx.strokeStyle = 'rgba(110,120,170,0.035)'; cx.lineWidth = .5;
+  for (var x = 0; x < W; x += 55) { cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, H); cx.stroke(); }
+  for (var y = 0; y < H; y += 55) { cx.beginPath(); cx.moveTo(0, y); cx.lineTo(W, y); cx.stroke(); }
+  zones.forEach(function(z) {
+    var dd = dst(mx, my, z.zcx, z.zcy), obs = dd < z.r + 55, op = obs ? .22 : .055;
+    var rgb = z.hue === 0 ? [210, 210, 235] : hsl2rgb(z.hue, 55, 72);
+    cx.beginPath(); cx.arc(z.zcx, z.zcy, z.r, 0, Math.PI * 2);
+    cx.strokeStyle = 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + op + ')';
+    cx.lineWidth = .5; cx.setLineDash([3, 10]); cx.stroke(); cx.setLineDash([]);
+    cx.beginPath(); cx.arc(z.zcx, z.zcy, 2.5, 0, Math.PI * 2);
+    cx.fillStyle = 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + (op * 2) + ')'; cx.fill();
+  });
+  if (mx > 0 && mx < W && my > 0 && my < H) {
+    cx.beginPath(); cx.arc(mx, my, 6, 0, Math.PI * 2);
+    cx.fillStyle = 'rgba(200,210,250,0.12)'; cx.fill();
+    cx.beginPath(); cx.arc(mx, my, 18, 0, Math.PI * 2);
+    cx.strokeStyle = 'rgba(200,210,250,0.06)'; cx.lineWidth = .5; cx.stroke();
+  }
+  pts.forEach(function(p) {
+    var op = p.bop, sz = p.sr, rr = 220, gg = 224, bb = 240;
+    zones.forEach(function(z) {
+      var dz = dst(p.x, p.y, z.zcx, z.zcy), dm2 = dst(mx, my, z.zcx, z.zcy);
+      if (dz < z.r && dm2 < z.r + 55) {
+        op = Math.min(.95, op + .7); sz = p.sr * 2.8;
+        if (z.hue > 0) { var c = hsl2rgb(z.hue, 65, 80); rr = c[0]; gg = c[1]; bb = c[2]; }
+        else { rr = 240; gg = 242; bb = 255; }
+      }
+    });
+    cx.beginPath(); cx.arc(p.x, p.y, sz, 0, Math.PI * 2);
+    cx.fillStyle = 'rgba(' + rr + ',' + gg + ',' + bb + ',' + op + ')'; cx.fill();
+  });
+  requestAnimationFrame(frame);
+}
+
+u.addEventListener('mousemove', function(e) { var r = u.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; });
+u.addEventListener('mouseleave', function() { mx = -9999; my = -9999; });
+u.addEventListener('touchmove', function(e) { e.preventDefault(); var r = u.getBoundingClientRect(); mx = e.touches[0].clientX - r.left; my = e.touches[0].clientY - r.top; }, { passive: false });
+u.addEventListener('touchend', function() { mx = -9999; my = -9999; });
+window.addEventListener('resize', init);
+
+init(); frame();
+</script>
+</body>
+</html>
